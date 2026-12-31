@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Resale desk</title>
+<style>html,body{height:100%;margin:0;background:#0d0f12;color:#e8e6e1;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{min-height:100%;display:grid;place-items:center;padding:24px;box-sizing:border-box}form{width:100%;max-width:340px}
+h1{font-size:20px;margin:0 0 4px}p{margin:0 0 18px;color:#9aa0a6;font-size:14px}label{display:block;font-size:13px;color:#9aa0a6;margin-bottom:6px}
+input[type=password]{width:100%;box-sizing:border-box;padding:12px;border:1px solid #333a44;border-radius:8px;background:#161a20;color:inherit;font-size:16px}
+input[type=password]:focus-visible,button:focus-visible{outline:2px solid #e0b354;outline-offset:2px}
+button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:8px;background:#e0b354;color:#16130a;font-weight:600;font-size:16px;cursor:pointer}
+.r{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:#c5c8cc}.r label{margin:0;font-size:14px;color:inherit}
+#msg{min-height:22px;margin-top:12px;color:#ff9d8a;font-size:14px}</style></head>
+<body><main><form id="f"><h1>Resale desk</h1><p>This page is private. Enter the password to open it.</p>
+<label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
+<div class="r"><input id="rem" type="checkbox"><label for="rem">Remember on this device</label></div>
+<button type="submit">Open</button><div id="msg" role="alert"></div></form></main>
+<script>
+const M={"salt":"4WDy7RXzbwkfHJJChZbloA==","iv":"deiQv+0cfG+4rjjW","wk":"3x7iEVf9O8Afypya6NJ15Eko/tRi6ObdCkPzMUcliaqomvES4VMXm6N2Xj8lea2C","iter":600000};
+const d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function fromPassword(pw){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+const kek=await crypto.subtle.deriveKey({name:'PBKDF2',salt:d(M.salt),iterations:M.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:d(M.iv)},kek,d(M.wk)));}
+async function show(raw){const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+const p=await (await fetch('payload.json?t='+Date.now(),{cache:'no-store'})).json();
+const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d(p.iv)},k,d(p.ct)));
+document.open();document.write(html);document.close();}
+const msg=document.getElementById('msg');
+(async()=>{let s=null;try{s=localStorage.getItem('deskKey');}catch(e){} if(s){try{await show(d(s));}catch(e){try{localStorage.removeItem('deskKey');}catch(_){} }}})();
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Opening...';
+let raw;try{raw=await fromPassword(document.getElementById('pw').value);}catch(_){msg.textContent='Wrong password.';return;}
+if(document.getElementById('rem').checked){try{localStorage.setItem('deskKey',btoa(String.fromCharCode(...raw)));}catch(_){}}
+try{await show(raw);}catch(_){msg.textContent='Could not load the page. Try again in a minute.';}});
+</script></body></html>
